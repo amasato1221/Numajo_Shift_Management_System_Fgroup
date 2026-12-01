@@ -12,16 +12,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import jp.numajo.fgroup.shift.dto.SelectOption;
-import jp.numajo.fgroup.shift.entity.CalendarFeed;
 import jp.numajo.fgroup.shift.exception.BusinessException;
 import jp.numajo.fgroup.shift.form.NotificationSettingForm;
 import jp.numajo.fgroup.shift.security.LoginUser;
-import jp.numajo.fgroup.shift.service.CalendarFeedService;
 import jp.numajo.fgroup.shift.service.NotificationSettingService;
 import lombok.RequiredArgsConstructor;
 
 /**
  * SB-05 設定（通知・カレンダー連携）。20-SB-05 2章。
+ *
+ * <p>
+ * 外部カレンダー連携（IC-01）は今後の展望にしたため、購読用URLの表示と再発行は持たない（20-SB-05 第1.2版）。
+ * </p>
  */
 @Controller
 @RequiredArgsConstructor
@@ -39,21 +41,17 @@ public class StaffSettingController {
             new SelectOption("7", "7日前"));
 
     private final NotificationSettingService notificationSettingService;
-    private final CalendarFeedService calendarFeedService;
 
     /**
-     * 初期表示（20-SB-05 2.1）。保存済みの締切通知と、購読用URL（なければ作る）を表示する。
+     * 初期表示（20-SB-05 2.1）。保存済みの締切通知を表示する。
      */
     @GetMapping
     public String show(@AuthenticationPrincipal LoginUser loginUser, Model model) {
         NotificationSettingForm form = new NotificationSettingForm();
         form.setDaysBefore(notificationSettingService.findDays(loginUser.getUserId()));
-        CalendarFeed feed = calendarFeedService.getOrCreate(loginUser.getUserId());
 
         model.addAttribute("notificationSettingForm", form);
         model.addAttribute("dayOptions", DAY_OPTIONS);
-        model.addAttribute("feedUrl", calendarFeedService.feedUrl(feed.getToken()));
-        model.addAttribute("webcalUrl", calendarFeedService.webcalUrl(feed.getToken()));
         return VIEW;
     }
 
@@ -77,16 +75,6 @@ public class StaffSettingController {
         if (days.isEmpty()) {
             redirectAttributes.addFlashAttribute("warningMessage", "W1501");
         }
-        return REDIRECT;
-    }
-
-    /**
-     * 購読URLの再発行（20-SB-05 2.3）。古いURLは使えなくなる。
-     */
-    @PostMapping("/calendar/reissue")
-    public String reissue(@AuthenticationPrincipal LoginUser loginUser, RedirectAttributes redirectAttributes) {
-        calendarFeedService.reissue(loginUser.getUserId());
-        redirectAttributes.addFlashAttribute("successMessage", "I1502");
         return REDIRECT;
     }
 }

@@ -30,19 +30,17 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import jp.numajo.fgroup.shift.constant.Role;
 import jp.numajo.fgroup.shift.dto.SelectOption;
-import jp.numajo.fgroup.shift.entity.CalendarFeed;
 import jp.numajo.fgroup.shift.entity.User;
 import jp.numajo.fgroup.shift.exception.BusinessException;
 import jp.numajo.fgroup.shift.form.NotificationSettingForm;
 import jp.numajo.fgroup.shift.security.LoginUser;
-import jp.numajo.fgroup.shift.service.CalendarFeedService;
 import jp.numajo.fgroup.shift.service.NotificationSettingService;
 
 /**
  * StaffSettingController（SB-05）の単体テスト（20-SB-05 2章、97_テスト計画書 4.2）。
  *
  * <p>
- * NotificationSettingService・CalendarFeedService はモックにし、MockMvc（standalone）で、
+ * NotificationSettingService はモックにし、MockMvc（standalone）で、
  * model・Service に渡す値・フラッシュ・リダイレクト先を確かめる。
  * 画面（HTML）の描画・DB・権限・CSRF は StaffSettingFlowTests で確かめる。
  * </p>
@@ -59,24 +57,20 @@ import jp.numajo.fgroup.shift.service.NotificationSettingService;
  * （偽, 偽, 偽）                       | I1501 だけ            | 当日と7日前を保存する
  * （偽, 真, －）                       | E1501 だけ            | 値2を送る
  * （真, 真, －）                       | 起きない（空のリストは Service で例外にならない）
- * show・reissue は分岐なし（1本ずつ通す）。
+ * show は分岐なし（1本通す）。購読URL・再発行は 20-SB-05 第1.2版で外した（IC-01 は今後の展望）。
  * </pre>
  */
 class StaffSettingControllerTests {
 
     private static final long USER_ID = 7L;
-    private static final String TOKEN = "a".repeat(43);
 
     private NotificationSettingService notificationSettingService;
-    private CalendarFeedService calendarFeedService;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         notificationSettingService = mock(NotificationSettingService.class);
-        calendarFeedService = mock(CalendarFeedService.class);
-        StaffSettingController controller = new StaffSettingController(notificationSettingService,
-                calendarFeedService);
+        StaffSettingController controller = new StaffSettingController(notificationSettingService);
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
@@ -98,20 +92,13 @@ class StaffSettingControllerTests {
     // ---------------------------------------------------------------- 2.1 初期表示
 
     @Test
-    void 画面を表示する_保存済みの値と購読URLをmodelに入れる() throws Exception {
-        CalendarFeed feed = new CalendarFeed();
-        feed.setUserId(USER_ID);
-        feed.setToken(TOKEN);
+    void 画面を表示する_保存済みの値をmodelに入れ購読URLは入れない() throws Exception {
         when(notificationSettingService.findDays(USER_ID)).thenReturn(List.of(1, 3));
-        when(calendarFeedService.getOrCreate(USER_ID)).thenReturn(feed);
-        when(calendarFeedService.feedUrl(TOKEN)).thenReturn("http://localhost:8080/ical/" + TOKEN + ".ics");
-        when(calendarFeedService.webcalUrl(TOKEN)).thenReturn("webcal://localhost:8080/ical/" + TOKEN + ".ics");
 
         MvcResult result = mvc.perform(get("/staff/settings"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("staff/settings"))
-                .andExpect(model().attribute("feedUrl", "http://localhost:8080/ical/" + TOKEN + ".ics"))
-                .andExpect(model().attribute("webcalUrl", "webcal://localhost:8080/ical/" + TOKEN + ".ics"))
+                .andExpect(model().attributeDoesNotExist("feedUrl", "webcalUrl"))
                 .andReturn();
 
         NotificationSettingForm form = (NotificationSettingForm) result.getModelAndView().getModel()
@@ -175,16 +162,5 @@ class StaffSettingControllerTests {
         Map<String, Object> flash = result.getFlashMap();
         assertThat(flash).doesNotContainKeys("successMessage", "warningMessage").containsKey("errorArgs");
         verify(notificationSettingService).save(USER_ID, List.of(2));
-    }
-
-    // ---------------------------------------------------------------- 2.3 再発行
-
-    @Test
-    void 再発行する_自分のIDで再発行しI1502() throws Exception {
-        mvc.perform(post("/staff/settings/calendar/reissue"))
-                .andExpect(redirectedUrl("/staff/settings"))
-                .andExpect(flash().attribute("successMessage", "I1502"));
-
-        verify(calendarFeedService).reissue(USER_ID);
     }
 }
