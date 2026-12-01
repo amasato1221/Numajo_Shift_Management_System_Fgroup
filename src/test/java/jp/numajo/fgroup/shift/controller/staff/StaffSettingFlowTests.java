@@ -25,11 +25,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-import jp.numajo.fgroup.shift.config.AppProperties;
 import jp.numajo.fgroup.shift.constant.Role;
 import jp.numajo.fgroup.shift.entity.User;
 import jp.numajo.fgroup.shift.form.StaffForm;
-import jp.numajo.fgroup.shift.repository.CalendarFeedRepository;
 import jp.numajo.fgroup.shift.repository.UserRepository;
 import jp.numajo.fgroup.shift.security.LoginUser;
 import jp.numajo.fgroup.shift.service.StaffService;
@@ -45,8 +43,9 @@ import lombok.RequiredArgsConstructor;
  * </p>
  *
  * <p>
- * 6章 No.6 の「古いURLは404、新しいURLは200」は IC-01（/ical/{token}.ics）ができてから確かめる。
- * ここでは「トークンが変わり、古いトークンでは探せず、新しいトークンで探せる」までを確かめる。
+ * 外部カレンダー連携（IC-01）は今後の展望にしたため、購読用URLの欄と再発行は外した（20-SB-05 第1.2版）。
+ * 6章 No.6・7 では、欄が出ないことと、再発行の URL がもうないことを確かめる。
+ * 購読の行（calendar_feeds）はスタッフ登録で作り続け、この画面では作らない・変えない。
  * </p>
  */
 @SpringBootTest
@@ -57,9 +56,7 @@ class StaffSettingFlowTests {
 
     private final WebApplicationContext context;
     private final UserRepository userRepository;
-    private final CalendarFeedRepository calendarFeedRepository;
     private final StaffService staffService;
-    private final AppProperties appProperties;
     private final JdbcTemplate jdbcTemplate;
 
     private MockMvc mvc;
@@ -132,19 +129,17 @@ class StaffSettingFlowTests {
                 .doesNotContainPattern("value=\"0\"[^>]*checked")
                 .doesNotContainPattern("value=\"7\"[^>]*checked")
                 .contains("当日").contains("前日").contains("3日前").contains("7日前")
-                .contains("希望の提出期限が近づいたら、お知らせで知らせます。未提出の期間があるときだけ届きます。")
-                .contains("data-copy-target=\"feedUrl\"")
-                .contains("data-confirm=\"URLを再発行すると、今のURLは使えなくなります。よろしいですか？\"")
-                .contains("<details>").contains("TimeTree");
+                .contains("希望の提出期限が近づいたら、お知らせで知らせます。未提出の期間があるときだけ届きます。");
     }
 
     @Test
-    void 購読の行がないとき画面を開く_行を作ってURLを出す() throws Exception {
+    void 購読の行がないとき画面を開く_行は作らない() throws Exception {
         jdbcTemplate.update("DELETE FROM calendar_feeds WHERE user_id = ?", staffId);
 
-        String html = body();
+        body();
 
-        assertThat(html).contains("/ical/" + token() + ".ics");
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM calendar_feeds WHERE user_id = ?",
+                Integer.class, staffId)).isZero();
     }
 
     // ---------------------------------------------------------------- No.2 全部外す
@@ -209,35 +204,33 @@ class StaffSettingFlowTests {
         assertThat(days()).containsExactly(3);
     }
 
-    // ---------------------------------------------------------------- No.6 再発行
+    // ---------------------------------------------------------------- No.6 カレンダー連携の欄がない
 
     @Test
-    void No6_再発行する_トークンが変わり古いトークンでは探せない() throws Exception {
-        String before = token();
-
-        mvc.perform(post("/staff/settings/calendar/reissue").with(csrf()).with(user(login("sb5staff"))))
-                .andExpect(redirectedUrl("/staff/settings"))
-                .andExpect(flash().attribute("successMessage", "I1502"));
-
-        String after = token();
-        assertThat(after).isNotEqualTo(before).hasSize(43);
-        assertThat(calendarFeedRepository.findByToken(before)).isEmpty();
-        assertThat(calendarFeedRepository.findByToken(after)).isPresent();
-        assertThat(body()).contains("/ical/" + after + ".ics").doesNotContain(before);
-    }
-
-    // ---------------------------------------------------------------- No.7 購読URLの形
-
-    @Test
-    void No7_購読URL_base_urlから始まりトークンは43文字() throws Exception {
+    void No6_画面を開く_購読用URLと再発行の欄が出ない() throws Exception {
         String token = token();
         String html = body();
 
-        assertThat(token).matches("^[A-Za-z0-9_-]{43}$");
-        assertThat(html).contains("value=\"" + appProperties.getBaseUrl() + "/ical/" + token + ".ics\"");
-        String webcal = "webcal://" + appProperties.getBaseUrl().replaceFirst("^https?://", "") + "/ical/" + token
-                + ".ics";
-        assertThat(html).contains("href=\"" + webcal + "\"");
+        assertThat(html).doesNotContain("カレンダー連携")
+                .doesNotContain("購読用URL")
+                .doesNotContain("data-copy-target=\"feedUrl\"")
+                .doesNotContain("iPhone・Macで開く")
+                .doesNotContain("URLを再発行")
+                .doesNotContain("/staff/settings/calendar/reissue")
+                .doesNotContain("TimeTree")
+                .doesNotContain("/ical/" + token + ".ics");
+    }
+
+    // ---------------------------------------------------------------- No.7 再発行の URL がない
+
+    @Test
+    void No7_再発行のURLへPOSTする_404でトークンは変わらない() throws Exception {
+        String before = token();
+
+        mvc.perform(post("/staff/settings/calendar/reissue").with(csrf()).with(user(login("sb5staff"))))
+                .andExpect(status().isNotFound());
+
+        assertThat(token()).isEqualTo(before);
     }
 
     // ---------------------------------------------------------------- 権限・CSRF
@@ -258,11 +251,7 @@ class StaffSettingFlowTests {
         mvc.perform(post("/staff/settings/notifications").with(user(staff)).session(session)
                 .param("daysBefore", "0"))
                 .andExpect(redirectedUrl("/staff/home"));
-        String before = token();
-        mvc.perform(post("/staff/settings/calendar/reissue").with(user(staff)).session(session))
-                .andExpect(redirectedUrl("/staff/home"));
 
         assertThat(days()).containsExactly(1, 3);
-        assertThat(token()).isEqualTo(before);
     }
 }
