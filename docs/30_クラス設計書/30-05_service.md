@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 | --- | --- |
 | 文書番号 | 30-05 |
-| 版 | 第1.12版（令和8年11月24日） |
+| 版 | 第1.13版（令和8年12月1日） |
 | 対象読者 | 実装をする班員 |
 
 ## 改版履歴
@@ -23,6 +23,7 @@
 | 1.10 | 令和8年11月17日 | BT-03 の実装に合わせた：1.2 NotificationService の依存に ShiftPeriodRepository・NotificationSettingRepository・RequestSubmissionRepository を足した（95_通知・定期処理設計書 4.2 の手順で使う） | 新井 |
 | 1.11 | 令和8年11月24日 | SA-02 の実装中に見つかった不足を直した：4.1 ManagerAccountService に getName を足した（停止の I4204・初期化の I4203 に出す氏名を Controller が取るため） | 新井 |
 | 1.12 | 令和8年11月24日 | SA-03 の実装（PR #82）に合わせた：4.2 OperationLogService に userOptions を足し、依存から Clock を外した（既定の日付は AdminLogController が決める） | 新井 |
+| 1.13 | 令和8年12月1日 | 給料の計算の追加（10_基本設計書 6.6）：2.6 `WageService`（SB-07）と 3.10 `StaffWageService`（SM-03-1）を足し、3.9 `StoreSettingService#update` に割増率を足した | 新井 |
 
 ## 0. service の決まり
 
@@ -159,6 +160,22 @@
 | `User getStaffForChat(Long staffId)` | 読取 | 20-SM-11 2.1-1 |
 | `List<ChatListRow> getChatList()` | 読取 | 20-SM-10 3.1 |
 
+### 2.6 `WageService`
+
+第1.13版で追加。依存：`ShiftAssignmentRepository`、`ShiftPeriodRepository`、`StaffWageRepository`、`UserRepository`、`StoreSettingService`、`Clock`
+
+| メソッド | Tx | 手順 |
+| --- | --- | --- |
+| `YearMonth defaultPayMonth()` | － | 20-SB-07 3.1-1-1（今日が15日以前なら今月、16日以降なら来月） |
+| `WagePageView getPage(Long userId, YearMonth payMonth)` | 読取 | 20-SB-07 3.1-2、3.3〜3.5 |
+| `void saveGoal(Long userId, Integer monthlyGoal)` | 更新 | 20-SB-07 3.2-2（null なら目標を消す。ユーザーがない → `ResourceNotFoundException`） |
+| `static int breakMinutes(Byte slotId, LocalTime start, LocalTime end)` | － | 20-SB-07 3.3-1-2（休憩の分） |
+| `static int nightMinutes(LocalTime start, LocalTime end)` | － | 20-SB-07 3.3-1-4（22:00〜翌5:00 と重なる分） |
+| `static long dayNumerator(int hourlyWage, int workMinutes, int overtimeMinutes, int nightWorkMinutes, int overtimePercent, int nightPercent)` | － | 20-SB-07 3.3-4（1日の金額の6000倍） |
+
+- 金額は `long` の整数で計算し、`double` を使わない。6000 で割るのは期間の合計（と表示用の1日の金額）だけ（`Math.floorDiv`）。
+- static メソッドは単体テストで4つの網羅を満たす（20-SB-07 7章 No.1〜4）。
+
 ## 3. 店長（SM）
 
 ### 3.1 `DashboardService`
@@ -273,7 +290,23 @@
 | メソッド | Tx | 手順 |
 | --- | --- | --- |
 | `StoreSetting get()` | 読取 | 20-SM-09 2.1 |
-| `void update(String storeName, boolean showOthersShifts, Long operatorId)` | 更新 | 20-SM-09 2.2 |
+| `void update(String storeName, boolean showOthersShifts, int overtimePremiumPercent, int nightPremiumPercent, Long operatorId)` | 更新 | 20-SM-09 2.2（第1.13版で割増率を足した） |
+
+### 3.10 `StaffWageService`
+
+第1.13版で追加。依存：`UserRepository`、`StaffWageRepository`、`OperationLogService`
+
+定数：`OPEN_END`＝`LocalDate.of(9999, 12, 31)`（適用終了日がない行と重なりを調べるときの終わり。MySQL の DATE の最大値）
+
+| メソッド | Tx | 手順 |
+| --- | --- | --- |
+| `StaffWagePageView getPage(Long staffId)` | 読取 | 20-SM-03-1 3.1-1 |
+| `StaffWageRow getRow(Long staffId, Long wageId)` | 読取 | 20-SM-03-1 3.1-2 |
+| `void create(Long staffId, LocalDate startDate, LocalDate endDate, int hourlyWage, Long operatorId)` | 更新 | 20-SM-03-1 3.2-2 |
+| `void update(Long staffId, Long wageId, LocalDate startDate, LocalDate endDate, int hourlyWage, Long operatorId)` | 更新 | 20-SM-03-1 3.3-2 |
+| `void delete(Long staffId, Long wageId, Long operatorId)` | 更新 | 20-SM-03-1 3.4-1 |
+
+- 対象のユーザーは `UserRepository#findByIdAndRole(staffId, Role.STAFF)` で探す（ない → `ResourceNotFoundException`）。
 
 ## 4. 管理者（SA）
 

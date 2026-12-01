@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 | --- | --- |
 | 文書番号 | 30-01 |
-| 版 | 第1.1版（令和8年10月22日） |
+| 版 | 第1.2版（令和8年12月1日） |
 | 対象読者 | 実装をする班員 |
 
 ## 改版履歴
@@ -12,6 +12,7 @@
 | --- | --- | --- | --- |
 | 1.0 | 令和8年10月21日 | 初版作成 | 新井 |
 | 1.1 | 令和8年10月22日 | 設計書評価の指摘を反映：PeriodStatus・NotificationType に label を追加し、SubmissionState を追加（H2）。WarningType に INACTIVE_STAFF を追加（M7） | 新井 |
+| 1.2 | 令和8年12月1日 | 給料の計算の追加（20-SM-03-1）：OperationAction の最後に STAFF_WAGE_UPDATE を足した（25種類） | 新井 |
 
 このページのコードは**全文**です。そのまま写してください（30-00 1章）。
 
@@ -441,7 +442,8 @@ public enum OperationAction {
     SHIFT_PUBLISH("シフトの公開"),
     ABSENCE_REGISTER("欠勤登録"),
     STORE_SETTING_UPDATE("店舗設定の変更"),
-    BACKUP_CREATE("バックアップ作成");
+    BACKUP_CREATE("バックアップ作成"),
+    STAFF_WAGE_UPDATE("スタッフの時給の変更");
 
     /** 画面に出す日本語名 */
     private final String label;

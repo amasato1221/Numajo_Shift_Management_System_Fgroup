@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 | --- | --- |
 | 文書番号 | 30-07 |
-| 版 | 第1.6版（令和8年11月24日） |
+| 版 | 第1.7版（令和8年12月1日） |
 | 対象読者 | 実装をする班員 |
 
 ## 改版履歴
@@ -17,6 +17,7 @@
 | 1.4 | 令和8年11月9日 | SelectOption を時刻プルダウンにも使うことを書いた（`ShiftTimeUtil#timeSelectOptions()`） | 新井 |
 | 1.5 | 令和8年11月11日 | コードと設計書の再チェックを反映：ShiftTable に、スマホの日付ごとの一覧で使うメソッド namesOn を書いた（PR #50） | 新井 |
 | 1.6 | 令和8年11月24日 | SM-01 の実装前の確認を反映：ShortageView の slotName をアイコン付きにした。VacancyView に hasCount を追加し、slotLabel・notifiedAt の中身を書いた | 新井 |
+| 1.7 | 令和8年12月1日 | 給料の計算の追加：StoreSettingForm に割増率を足し、StaffWageForm・MonthlyGoalForm と、dto の WageDayRow・WagePageView・StaffWageRow・StaffWagePageView を足した | 新井 |
 
 ## 1. form の決まり
 
@@ -70,7 +71,9 @@ public class SkillForm {
 | `AssignmentToggleForm` | SM-06 | `cell`（String）チェックなし（Controller で正規表現、E2601） |
 | `TimeAssignmentForm` | SM-06 | `userId`（Long）`@NotNull(E2606)`／`workDate`（LocalDate）`@NotNull(E2606)`／`startTime`・`endTime`（LocalTime、`@DateTimeFormat(pattern="HH:mm")`）`@NotNull(E2607)` |
 | `AbsenceForm` | SM-07 | `assignmentId`（Long）`@NotNull(E2701)`／`reason`（String）`@Size(max=200, E2703)`／`noticeMessage`（String）`@NotBlank(E2704)` `@Size(max=500, E2705)` |
-| `StoreSettingForm` | SM-09 | `storeName`（String）`@NotBlank(E2901)` `@Size(max=50, E2902)`／`showOthersShifts`（boolean） |
+| `StoreSettingForm` | SM-09 | `storeName`（String）`@NotBlank(E2901)` `@Size(max=50, E2902)`／`showOthersShifts`（boolean）／`overtimePremiumPercent`（Integer）`@NotNull(E2903)` `@Min(25, E2904)` `@Max(100, E2904)`／`nightPremiumPercent`（Integer）`@NotNull(E2905)` `@Min(25, E2906)` `@Max(100, E2906)` |
+| `StaffWageForm` | SM-03-1 | `startDate`（LocalDate、`@DateTimeFormat(iso=ISO.DATE)`）`@NotNull(E2210)`／`endDate`（同じ）チェックなし（Service で E2213）／`hourlyWage`（Integer）`@NotNull(E2211)` `@Min(1, E2212)` `@Max(99999, E2212)` |
+| `MonthlyGoalForm` | SB-07 | `monthlyGoal`（Integer）`@Min(1, E1701)` `@Max(9999999, E1701)`（null はよい＝目標を消す）／`payMonth`（String）チェックなし（戻り先。Controller で `YearMonth.parse`） |
 | `ManagerForm` | SA-02 | `name`（String）`@NotBlank(E4201)` `@Size(max=50, E4202)`／`nameKana`（String）`@Size(max=50, E4203)` `@Pattern(regexp="^[ぁ-ゖー 　]*$", E4204)`／`loginId`（String）`@NotBlank(E4205)` `@Pattern(regexp="^[A-Za-z0-9]{4,20}$", E4206)` |
 | `LogSearchForm` | SA-03 | `from`・`to`（LocalDate、`@DateTimeFormat(iso=ISO.DATE)`）／`userId`（Long）／`action`（OperationAction）／`page`（Integer）。チェックなし |
 
@@ -133,6 +136,10 @@ public class SkillForm {
 | `OperationLogRow` | `Long id, LocalDateTime createdAt, String createdAtLabel, String userName, String actionLabel, String target, String detail, String ipAddress`（`createdAtLabel`＝日時（秒まで）） | `OperationLogService` |
 | `BackupRow` | `Long id, LocalDateTime createdAt, String createdAtLabel, String fileName, Long fileSize, BackupStatus status, String createdByName`（`createdAtLabel`＝日時） | `BackupService` |
 | `BackupResult` | `BackupStatus status, String fileName` | `BackupService` |
+| `WageDayRow` | `LocalDate workDate, String workDateLabel, String shiftLabel, int workMinutes, String workLabel, int overtimeMinutes, String overtimeLabel, int nightMinutes, String nightLabel, Integer hourlyWage, String hourlyWageLabel, long amount, String amountLabel, boolean finished`（`workDateLabel`＝月日と曜日（短い）。`nightMinutes` は深夜の実働。`hourlyWage` は時給がない日は null、`hourlyWageLabel` は「未設定」。`amount` は1円未満を切り捨てた1日の金額。ほかの Label は 20-SB-07 3.5） | `WageService` |
+| `WagePageView` | `YearMonth payMonth, LocalDate payDate, String titleLabel, LocalDate fromDate, LocalDate toDate, String rangeLabel, YearMonth prevPayMonth, YearMonth nextPayMonth, Integer monthlyGoal, String monthlyGoalLabel, long earnedAmount, String earnedAmountLabel, long expectedAmount, String expectedAmountLabel, int earnedPercent, int expectedPercent, String chartLabel, int workMinutes, String workLabel, int overtimeMinutes, String overtimeLabel, int nightMinutes, String nightLabel, List<WageDayRow> days, int unsetWageDays, boolean hasUnpublished`（`prevPayMonth`・`nextPayMonth` は範囲の外なら null。Label の形は 20-SB-07 3.5） | `WageService` |
+| `StaffWageRow` | `Long id, LocalDate startDate, String startDateLabel, LocalDate endDate, String endDateLabel, int hourlyWage, String hourlyWageLabel`（`startDateLabel`・`endDateLabel`＝日付（年月日）。`endDate` が null なら `endDateLabel` は「（なし）」） | `StaffWageService` |
+| `StaffWagePageView` | `Long staffId, String staffName, List<StaffWageRow> rows` | `StaffWageService` |
 | `ProcessResult` | `int exitCode, boolean timedOut, String output` | `ProcessRunner` |
 
 ### 4.1 `MatrixCell` の中の列挙型
