@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 | --- | --- |
 | 文書番号 | 30-06 |
-| 版 | 第1.6版（令和8年12月1日） |
+| 版 | 第1.7版（令和8年12月1日） |
 | 対象読者 | 実装をする班員 |
 
 ## 改版履歴
@@ -17,6 +17,7 @@
 | 1.4 | 令和8年11月11日 | コードと設計書の再チェックを反映：0章の `@RequiredArgsConstructor` は依存があるときだけ付けると書いた。5章の 404 にする例外を、30-08 の全文・10_基本設計書 5.5 と同じ5つにした | 新井 |
 | 1.5 | 令和8年11月24日 | SA-03 の実装（PR #82）に合わせ、4章の AdminLogController が Clock も受け取ること（既定の日付）と、操作のプルダウンを定数 ACTION_OPTIONS で持つことを書いた | 新井 |
 | 1.6 | 令和8年12月1日 | 給料の計算の追加：2章に StaffWageController（SB-07）、3章に ManagerStaffWageController（SM-03-1）を足した | 新井 |
+| 1.7 | 令和8年12月1日 | 外部カレンダー連携（IC-01）を今後の展望にした（令和8年12月1日 新井の決定。01_仕様書 第1.3版）：1.5 `CalendarFeedController` は作らないと書き、`StaffSettingController#reissue` を外した | 新井 |
 
 ## 0. controller の決まり
 
@@ -62,6 +63,8 @@
 | `change` | POST `` | `PasswordChangeForm, BindingResult, LoginUser, Model, RedirectAttributes` | 20-SC-03 2.2 |
 
 ### 1.5 `CalendarFeedController`
+
+**第1.7版：** IC-01 は今後の展望にしたため、このクラスは作りません。下は今後作るときのための設計です。
 
 | メソッド | マッピング | 引数 | 戻り値 |
 | --- | --- | --- | --- |
@@ -121,7 +124,6 @@ public class GlobalModelAdvice {
 | 〃 | `cancel` | POST `/cancel` | `Long periodId, LoginUser, RedirectAttributes` | 20-SB-03 3.3 |
 | `StaffSettingController`（`/staff/settings`） | `show` | GET | `LoginUser, Model` | 20-SB-05 2.1 |
 | 〃 | `saveNotifications` | POST `/notifications` | `NotificationSettingForm, LoginUser, RedirectAttributes` | 20-SB-05 2.2 |
-| 〃 | `reissue` | POST `/calendar/reissue` | `LoginUser, RedirectAttributes` | 20-SB-05 2.3 |
 | `StaffChatController`（`/staff/chat`） | `show` | GET | `LoginUser, Model` | 20-SB-06 2.1 |
 | 〃 | `send` | POST | `ChatForm, BindingResult, LoginUser, Model` | 20-SB-06 2.2 |
 | `StaffWageController`（`/staff/wages`） | `show` | GET | `String payMonth, LoginUser, Model` | 20-SB-07 3.1 |
