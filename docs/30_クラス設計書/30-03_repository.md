@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 | --- | --- |
 | 文書番号 | 30-03 |
-| 版 | 第1.3版（令和8年11月11日） |
+| 版 | 第1.4版（令和8年12月1日） |
 | 対象読者 | 実装をする班員 |
 
 ## 改版履歴
@@ -14,6 +14,7 @@
 | 1.1 | 令和8年10月22日 | 設計書評価の指摘を反映：ShiftAssignmentRepository#countAssignedFrom を追加（M7）。条件4つのメソッド名クエリを例外として明記（L2） | 新井 |
 | 1.2 | 令和8年11月2日 | 実装中の質問（栗原）を反映：0.1 の「17個」が検証した時点の数であることを明記 | 新井 |
 | 1.3 | 令和8年11月11日 | コードと設計書の再チェックを反映：ShiftAssignmentRepository の findByIdAndPeriodId・findDetailById の `@Query` を、コード（PR #26）と同じ複数行の形に直した（1行120文字まで。91 3.2） | 新井 |
+| 1.4 | 令和8年12月1日 | 給料の計算の追加：`ShiftAssignmentRepository#findPublishedAssignedBetween`（SB-07）と `StaffWageRepository`（SM-03-1・SB-07）を足した（18個）。DB を使うテストでの確認は実装のときに行う | 新井 |
 
 このページのコードは**全文**です。そのまま写してください（30-00 1章）。
 
@@ -552,6 +553,18 @@ public interface ShiftAssignmentRepository extends JpaRepository<ShiftAssignment
               AND a.status = jp.numajo.fgroup.shift.constant.AssignmentStatus.ASSIGNED
             """)
     long countAssignedFrom(@Param("userId") Long userId, @Param("today") LocalDate today);
+
+    /** その人の日付範囲の、公開済みの期間の出勤の割当（SB-07 の給料）。枠も一緒に取る。第1.4版で追加。 */
+    @Query("""
+            SELECT a FROM ShiftAssignment a LEFT JOIN FETCH a.slot
+            WHERE a.user.id = :userId
+              AND a.status = jp.numajo.fgroup.shift.constant.AssignmentStatus.ASSIGNED
+              AND a.period.status = jp.numajo.fgroup.shift.constant.PeriodStatus.PUBLISHED
+              AND a.workDate BETWEEN :from AND :to
+            ORDER BY a.workDate ASC, a.startTime ASC
+            """)
+    List<ShiftAssignment> findPublishedAssignedBetween(@Param("userId") Long userId, @Param("from") LocalDate from,
+            @Param("to") LocalDate to);
 }
 ```
 
@@ -828,6 +841,51 @@ public interface BackupRepository extends JpaRepository<Backup, Long> {
 
     /** 一番新しい1件（SA-01）。 */
     Optional<Backup> findFirstByOrderByCreatedAtDescIdDesc();
+}
+```
+
+### `StaffWageRepository`
+
+第1.4版で追加。ファイル：`src/main/java/jp/numajo/fgroup/shift/repository/StaffWageRepository.java`
+
+```java
+package jp.numajo.fgroup.shift.repository;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import jp.numajo.fgroup.shift.entity.StaffWage;
+
+/**
+ * 時給（staff_wages）のリポジトリ。
+ */
+public interface StaffWageRepository extends JpaRepository<StaffWage, Long> {
+
+    /** その人の時給の行（SM-03-1 の表）。適用開始日の新しい順。 */
+    List<StaffWage> findByUserIdOrderByStartDateDesc(Long userId);
+
+    /** その人の1行（SM-03-1 の編集・削除）。ほかの人の行は見つからない。 */
+    Optional<StaffWage> findByIdAndUserId(Long id, Long userId);
+
+    /**
+     * 期間 from〜to と1日でも重なる行（SM-03-1 の重なりの確認、SB-07 の時給）。適用開始日の古い順。
+     * 終わりのない行（end_date が NULL）は、ずっと続くものとして扱う。excludeId の行は除く（null なら除かない）。
+     */
+    @Query("""
+            SELECT w FROM StaffWage w
+            WHERE w.user.id = :userId
+              AND w.startDate <= :to
+              AND (w.endDate IS NULL OR w.endDate >= :from)
+              AND (:excludeId IS NULL OR w.id <> :excludeId)
+            ORDER BY w.startDate ASC
+            """)
+    List<StaffWage> findOverlapping(@Param("userId") Long userId, @Param("from") LocalDate from,
+            @Param("to") LocalDate to, @Param("excludeId") Long excludeId);
 }
 ```
 

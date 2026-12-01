@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 | --- | --- |
 | 文書番号 | 30-02 |
-| 版 | 第1.0版（令和8年10月21日） |
+| 版 | 第1.1版（令和8年12月1日） |
 | 対象読者 | 実装をする班員 |
 
 ## 改版履歴
@@ -11,6 +11,7 @@
 | 版 | 日付 | 内容 | 作成者 |
 | --- | --- | --- | --- |
 | 1.0 | 令和8年10月21日 | 初版作成 | 新井 |
+| 1.1 | 令和8年12月1日 | 給料の計算の追加（40_DB設計書 第1.3版）：`User` に `monthlyGoal`、`StoreSetting` に `overtimePremiumPercent`・`nightPremiumPercent` を足し、`StaffWage` を新しく作った（18クラス） | 新井 |
 
 このページのコードは**全文**です。そのまま写してください（30-00 1章）。
 
@@ -112,6 +113,10 @@ public class User {
     /** ロック解除日時 */
     @Column(name = "locked_until")
     private LocalDateTime lockedUntil;
+
+    /** 月間目標（円。null＝なし。SB-07） */
+    @Column(name = "monthly_goal")
+    private Integer monthlyGoal;
 
     /** 持っている職能 */
     @ManyToMany(fetch = FetchType.LAZY)
@@ -281,6 +286,14 @@ public class StoreSetting {
     /** ほかの人のシフトを表示するか */
     @Column(name = "show_others_shifts")
     private boolean showOthersShifts;
+
+    /** 残業の割増率（%） */
+    @Column(name = "overtime_premium_percent")
+    private int overtimePremiumPercent;
+
+    /** 深夜の割増率（%） */
+    @Column(name = "night_premium_percent")
+    private int nightPremiumPercent;
 
     /** 更新日時 */
     @Column(name = "updated_at", insertable = false, updatable = false)
@@ -1031,6 +1044,72 @@ public class Backup {
     /** 作成日時 */
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
+}
+```
+
+### `StaffWage`
+
+第1.1版で追加。ファイル：`src/main/java/jp/numajo/fgroup/shift/entity/StaffWage.java`
+
+```java
+package jp.numajo.fgroup.shift.entity;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+/**
+ * 時給（staff_wages）のエンティティ。
+ */
+@Entity
+@Table(name = "staff_wages")
+@Getter
+@Setter
+@NoArgsConstructor
+public class StaffWage {
+
+    /** 主キー */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    private Long id;
+
+    /** バイト */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
+
+    /** 適用開始日 */
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    /** 適用終了日（null＝終わりなし） */
+    @Column(name = "end_date")
+    private LocalDate endDate;
+
+    /** 時給（円） */
+    @Column(name = "hourly_wage")
+    private int hourlyWage;
+
+    /** 登録日時 */
+    @Column(name = "created_at", insertable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    /** 更新日時 */
+    @Column(name = "updated_at", insertable = false, updatable = false)
+    private LocalDateTime updatedAt;
 }
 ```
 

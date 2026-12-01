@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 | --- | --- |
 | 文書番号 | 30-06 |
-| 版 | 第1.5版（令和8年11月24日） |
+| 版 | 第1.6版（令和8年12月1日） |
 | 対象読者 | 実装をする班員 |
 
 ## 改版履歴
@@ -16,6 +16,7 @@
 | 1.3 | 令和8年11月6日 | 2章：SB-01 の実装（PR #49）に合わせ、今月を `YearMonth.now(clock)` で決めるため StaffHomeController が Clock も受け取ることを書いた | 新井 |
 | 1.4 | 令和8年11月11日 | コードと設計書の再チェックを反映：0章の `@RequiredArgsConstructor` は依存があるときだけ付けると書いた。5章の 404 にする例外を、30-08 の全文・10_基本設計書 5.5 と同じ5つにした | 新井 |
 | 1.5 | 令和8年11月24日 | SA-03 の実装（PR #82）に合わせ、4章の AdminLogController が Clock も受け取ること（既定の日付）と、操作のプルダウンを定数 ACTION_OPTIONS で持つことを書いた | 新井 |
+| 1.6 | 令和8年12月1日 | 給料の計算の追加：2章に StaffWageController（SB-07）、3章に ManagerStaffWageController（SM-03-1）を足した | 新井 |
 
 ## 0. controller の決まり
 
@@ -123,8 +124,10 @@ public class GlobalModelAdvice {
 | 〃 | `reissue` | POST `/calendar/reissue` | `LoginUser, RedirectAttributes` | 20-SB-05 2.3 |
 | `StaffChatController`（`/staff/chat`） | `show` | GET | `LoginUser, Model` | 20-SB-06 2.1 |
 | 〃 | `send` | POST | `ChatForm, BindingResult, LoginUser, Model` | 20-SB-06 2.2 |
+| `StaffWageController`（`/staff/wages`） | `show` | GET | `String payMonth, LoginUser, Model` | 20-SB-07 3.1 |
+| 〃 | `saveGoal` | POST `/goal` | `MonthlyGoalForm, BindingResult, LoginUser, Model, RedirectAttributes` | 20-SB-07 3.2 |
 
-`String ym`・`Long periodId` は `@RequestParam(required = false)`。`ym` は文字列で受け、Controller の中で `YearMonth.parse` し、失敗したら今月にします（`DateTimeParseException` を catch）。今月は `YearMonth.now(clock)` で決めるので、`StaffHomeController` は `StaffHomeService` のほかに `Clock` も受け取ります（テストで今月を固定するため）。
+`String ym`・`Long periodId` は `@RequestParam(required = false)`。`ym` は文字列で受け、Controller の中で `YearMonth.parse` し、失敗したら今月にします（`DateTimeParseException` を catch）。今月は `YearMonth.now(clock)` で決めるので、`StaffHomeController` は `StaffHomeService` のほかに `Clock` も受け取ります（テストで今月を固定するため）。`StaffWageController` の `payMonth` も文字列で受け、`YearMonth.parse` に失敗したら既定の支払月（`WageService#defaultPayMonth()`）にします（20-SB-07 3.1-1。範囲の外も既定にする）。
 
 ## 3. controller.manager
 
@@ -137,6 +140,10 @@ public class GlobalModelAdvice {
 | 〃 | `edit` | GET `/{id}` | `Long id, Model` | 20-SM-03 2.3 |
 | 〃 | `update` | POST `/{id}` | `Long id, StaffForm, BindingResult, LoginUser, Model, RedirectAttributes` | 20-SM-03 2.4 |
 | 〃 | `resetPassword` | POST `/{id}/reset-password` | `Long id, LoginUser, RedirectAttributes` | 20-SM-03 2.5 |
+| `ManagerStaffWageController`（`/manager/staff/{id}/wages`） | `show` | GET | `Long id, Long editId, Model` | 20-SM-03-1 3.1 |
+| 〃 | `create` | POST | `Long id, StaffWageForm, BindingResult, LoginUser, Model, RedirectAttributes` | 20-SM-03-1 3.2 |
+| 〃 | `update` | POST `/{wageId}` | `Long id, Long wageId, StaffWageForm, BindingResult, LoginUser, Model, RedirectAttributes` | 20-SM-03-1 3.3 |
+| 〃 | `delete` | POST `/{wageId}/delete` | `Long id, Long wageId, LoginUser, RedirectAttributes` | 20-SM-03-1 3.4 |
 | `ManagerSkillController`（`/manager/skills`） | `show` | GET | `Model` | 20-SM-04 2.1 |
 | 〃 | `create` | POST | `SkillForm, BindingResult, LoginUser, Model, RedirectAttributes` | 20-SM-04 2.2 |
 | 〃 | `update` | POST `/{id}` | `Long id, SkillForm, BindingResult, LoginUser, RedirectAttributes` | 20-SM-04 2.3 |
