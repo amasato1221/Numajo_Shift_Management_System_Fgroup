@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 | --- | --- |
 | 文書番号 | 30-05 |
-| 版 | 第1.13版（令和8年12月1日） |
+| 版 | 第1.14版（令和8年12月1日） |
 | 対象読者 | 実装をする班員 |
 
 ## 改版履歴
@@ -24,6 +24,7 @@
 | 1.11 | 令和8年11月24日 | SA-02 の実装中に見つかった不足を直した：4.1 ManagerAccountService に getName を足した（停止の I4204・初期化の I4203 に出す氏名を Controller が取るため） | 新井 |
 | 1.12 | 令和8年11月24日 | SA-03 の実装（PR #82）に合わせた：4.2 OperationLogService に userOptions を足し、依存から Clock を外した（既定の日付は AdminLogController が決める） | 新井 |
 | 1.13 | 令和8年12月1日 | 給料の計算の追加（10_基本設計書 6.6）：2.6 `WageService`（SB-07）と 3.10 `StaffWageService`（SM-03-1）を足し、3.9 `StoreSettingService#update` に割増率を足した | 新井 |
+| 1.14 | 令和8年12月1日 | 外部カレンダー連携（IC-01）を今後の展望にした（令和8年12月1日 新井の決定。01_仕様書 第1.3版）：1.4 `CalendarFeedService` に、今呼ぶのは SM-03 の `getOrCreate` だけと書いた（クラスは作ってあるので残す） | 新井 |
 
 ## 0. service の決まり
 
@@ -86,6 +87,8 @@
 | `void createDefault(Long userId)` | 必須 | 20-SM-03 2.2-6 |
 
 ### 1.4 `CalendarFeedService`
+
+**第1.14版：** IC-01 は今後の展望にし、SB-05 の購読用URLの欄も外したため、今呼ぶのは `StaffService`（SM-03 のスタッフ登録）からの `getOrCreate` だけです。ほかのメソッドは作ってあるので、今後作るときのために残します。
 
 依存：`CalendarFeedRepository`、`UserRepository`、`ShiftAssignmentRepository`、`StoreSettingService`、`TokenGenerator`、`AppProperties`、`Clock`
 
