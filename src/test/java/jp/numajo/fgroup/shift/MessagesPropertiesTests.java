@@ -38,8 +38,8 @@ class MessagesPropertiesTests {
     }
 
     @Test
-    void 全文を読む_172件ある() throws IOException {
-        assertEquals(172, readEntries().size());
+    void 全文を読む_194件ある() throws IOException {
+        assertEquals(194, readEntries().size());
     }
 
     @Test

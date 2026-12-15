@@ -33,6 +33,14 @@ public class StoreSetting {
     @Column(name = "show_others_shifts")
     private boolean showOthersShifts;
 
+    /** 残業の割増率（%） */
+    @Column(name = "overtime_premium_percent")
+    private int overtimePremiumPercent;
+
+    /** 深夜の割増率（%） */
+    @Column(name = "night_premium_percent")
+    private int nightPremiumPercent;
+
     /** 更新日時 */
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;

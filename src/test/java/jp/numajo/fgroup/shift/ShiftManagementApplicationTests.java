@@ -45,15 +45,15 @@ class ShiftManagementApplicationTests {
     }
 
     @Test
-    void 起動する_FlywayでV1とV2が成功している() {
+    void 起動する_FlywayでV1からV3が成功している() {
         MigrationInfo[] applied = flyway.info().applied();
-        assertEquals(List.of("1", "2"),
+        assertEquals(List.of("1", "2", "3"),
                 List.of(applied).stream().map(info -> info.getVersion().getVersion()).toList());
         assertTrue(List.of(applied).stream().allMatch(info -> info.getState().isApplied()));
     }
 
     @Test
-    void 起動する_V1で19のテーブルができる() {
+    void 起動する_V1とV3で20のテーブルができる() {
         List<String> tables = jdbcTemplate.queryForList(
                 "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()"
                         + " AND table_name <> 'flyway_schema_history' ORDER BY table_name",
@@ -61,7 +61,7 @@ class ShiftManagementApplicationTests {
         assertEquals(List.of("absences", "backups", "calendar_feeds", "chat_messages", "notification_settings",
                 "notifications", "operation_logs", "request_submissions", "required_staff_defaults",
                 "required_staff_overrides", "shift_assignments", "shift_periods", "shift_requests", "skills",
-                "slot_required_skills", "slots", "store_settings", "user_skills", "users"), tables);
+                "slot_required_skills", "slots", "staff_wages", "store_settings", "user_skills", "users"), tables);
     }
 
     @Test

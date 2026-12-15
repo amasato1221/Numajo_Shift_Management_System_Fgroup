@@ -21,6 +21,7 @@
                     <li><a th:href="@{/staff/home}" th:classappend="${menu == 'home'} ? 'active'">🏠 ホーム</a></li>
                     <li><a th:href="@{/staff/shifts}" th:classappend="${menu == 'shifts'} ? 'active'">📅 シフトカレンダー</a></li>
                     <li><a th:href="@{/staff/requests}" th:classappend="${menu == 'requests'} ? 'active'">✏ 希望を出す</a></li>
+                    <li><a th:href="@{/staff/wages}" th:classappend="${menu == 'wages'} ? 'active'">💴 給料</a></li>
                     <li th:if="${showOthersShifts}"><a th:href="@{/staff/all-shifts}"
                             th:classappend="${menu == 'all-shifts'} ? 'active'">👥 みんなのシフト</a></li>
                     <li><a th:href="@{/staff/chat}" th:classappend="${menu == 'chat'} ? 'active'">💬 チャット</a></li>

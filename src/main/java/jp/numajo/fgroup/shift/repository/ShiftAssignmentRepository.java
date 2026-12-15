@@ -113,4 +113,16 @@ public interface ShiftAssignmentRepository extends JpaRepository<ShiftAssignment
               AND a.status = jp.numajo.fgroup.shift.constant.AssignmentStatus.ASSIGNED
             """)
     long countAssignedFrom(@Param("userId") Long userId, @Param("today") LocalDate today);
+
+    /** その人の日付範囲の、公開済みの期間の出勤の割当（SB-07 の給料）。枠も一緒に取る。第1.4版で追加。 */
+    @Query("""
+            SELECT a FROM ShiftAssignment a LEFT JOIN FETCH a.slot
+            WHERE a.user.id = :userId
+              AND a.status = jp.numajo.fgroup.shift.constant.AssignmentStatus.ASSIGNED
+              AND a.period.status = jp.numajo.fgroup.shift.constant.PeriodStatus.PUBLISHED
+              AND a.workDate BETWEEN :from AND :to
+            ORDER BY a.workDate ASC, a.startTime ASC
+            """)
+    List<ShiftAssignment> findPublishedAssignedBetween(@Param("userId") Long userId, @Param("from") LocalDate from,
+            @Param("to") LocalDate to);
 }

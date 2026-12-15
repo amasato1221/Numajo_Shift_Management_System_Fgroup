@@ -32,7 +32,8 @@ public enum OperationAction {
     SHIFT_PUBLISH("シフトの公開"),
     ABSENCE_REGISTER("欠勤登録"),
     STORE_SETTING_UPDATE("店舗設定の変更"),
-    BACKUP_CREATE("バックアップ作成");
+    BACKUP_CREATE("バックアップ作成"),
+    STAFF_WAGE_UPDATE("スタッフの時給の変更");
 
     /** 画面に出す日本語名 */
     private final String label;
