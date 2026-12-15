@@ -14,6 +14,8 @@
     --color-bg: #F4F6F8;
     --color-border: #DEE2E6;
     --color-bell: #E4002B;
+    --color-wage-track: #E6EAEC;
+    --color-wage-expected: #A8D5B5;
     --menu-width-pc: 220px;
     --menu-width-tablet: 180px;
 }
@@ -623,6 +625,95 @@ body {
 /* ===== SB-06 チャット（栗原） ===== */
 
 /* ===== SB-07 給料（新井） ===== */
+/* 前・次の締め期間 */
+.wage-nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+}
+
+.wage-nav-link {
+    font-size: 1.25rem;
+    text-decoration: none;
+}
+
+.wage-nav-link.is-disabled {
+    color: var(--color-pending);
+}
+
+/* 月間目標の入力 */
+.wage-goal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.wage-goal-input {
+    max-width: 10rem;
+}
+
+/* 円グラフ（20-SB-07 3.4）。12時の位置から時計回りにするため回し、真ん中の文字は回さない div に出す */
+.wage-chart {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    margin: 0 auto 1rem;
+}
+
+.wage-ring {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.wage-ring circle {
+    fill: none;
+    stroke-width: 10;
+    stroke-linecap: round;
+}
+
+.wage-ring-track {
+    stroke: var(--color-wage-track);
+}
+
+.wage-ring-expected {
+    stroke: var(--color-wage-expected);
+}
+
+.wage-ring-earned {
+    stroke: var(--color-day);
+}
+
+.wage-chart-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.wage-dot-earned {
+    color: var(--color-day);
+}
+
+.wage-dot-expected {
+    color: var(--color-wage-expected);
+}
+
+.wage-summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.5rem;
+}
+
+/* 内訳の表は見るだけなので、スマホでは横にスクロールする（.table-responsive） */
+.wage-table {
+    white-space: nowrap;
+}
 
 /* ===== SM-01 ダッシュボード（新井） ===== */
 

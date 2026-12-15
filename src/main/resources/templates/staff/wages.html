@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/base}"
+      th:with="menu='wages'">
+<head>
+    <title>給料</title>
+</head>
+<body>
+    <!--
+      SB-07 給料（20-SB-07）。
+      締め期間（前月16日〜当月15日）ごとの給料の見込み。金額・時間・日付の文字は page の〜Label を出す（91 5.1）。
+      円グラフは SVG だけで描く（外部のライブラリは使わない。20-SB-07 3.4）。
+    -->
+    <div layout:fragment="content">
+        <h1 class="h4 mb-4">給料</h1>
+
+        <!-- No.1・2 見出しと前・次の締め期間 -->
+        <div class="wage-nav mb-3">
+            <a th:if="${page.prevPayMonth != null}" class="wage-nav-link"
+               th:href="@{/staff/wages(payMonth=${page.prevPayMonth})}" aria-label="前の締め期間">〈</a>
+            <span th:if="${page.prevPayMonth == null}" class="wage-nav-link is-disabled" aria-hidden="true">〈</span>
+            <span class="wage-nav-title">
+                <span class="fw-bold" th:text="${page.titleLabel}">2026年12月25日払い</span>
+                <span th:text="${page.rangeLabel}">（11/16〜12/15）</span>
+            </span>
+            <a th:if="${page.nextPayMonth != null}" class="wage-nav-link"
+               th:href="@{/staff/wages(payMonth=${page.nextPayMonth})}" aria-label="次の締め期間">〉</a>
+            <span th:if="${page.nextPayMonth == null}" class="wage-nav-link is-disabled" aria-hidden="true">〉</span>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <!-- No.3 月間目標 -->
+                <form th:action="@{/staff/wages/goal}" th:object="${monthlyGoalForm}" method="post"
+                      class="wage-goal mb-3">
+                    <span class="me-2">月間目標 <span class="fw-bold" th:text="${page.monthlyGoalLabel}">50,000円</span></span>
+                    <input type="hidden" th:field="*{payMonth}">
+                    <input type="number" th:field="*{monthlyGoal}" class="form-control wage-goal-input" min="1"
+                           max="9999999" aria-label="月間目標（円）">
+                    <button type="submit" class="btn btn-success btn-sm">保存</button>
+                    <div class="text-danger small w-100" th:if="${#fields.hasErrors('monthlyGoal')}"
+                         th:errors="*{monthlyGoal}"></div>
+                </form>
+
+                <!-- No.4 円グラフ -->
+                <div class="wage-chart">
+                    <svg class="wage-ring" viewBox="0 0 120 120" role="img" th:attr="aria-label=${page.chartLabel}">
+                        <circle class="wage-ring-track" cx="60" cy="60" r="52"/>
+                        <circle class="wage-ring-expected" cx="60" cy="60" r="52" pathLength="100"
+                                th:attr="stroke-dasharray=${page.expectedPercent} + ' 100'"/>
+                        <circle class="wage-ring-earned" cx="60" cy="60" r="52" pathLength="100"
+                                th:attr="stroke-dasharray=${page.earnedPercent} + ' 100'"/>
+                    </svg>
+                    <div class="wage-chart-center">
+                        <div class="small"><span class="wage-dot wage-dot-earned">●</span> 今日までの給料</div>
+                        <div class="h4 fw-bold mb-0" th:text="${page.earnedAmountLabel}">23,000円</div>
+                    </div>
+                </div>
+
+                <!-- No.5 勤務時間・給料見込 -->
+                <div class="wage-summary">
+                    <span>勤務時間 <span class="fw-bold" th:text="${page.workLabel}">45時間30分</span></span>
+                    <span><span class="wage-dot wage-dot-expected">●</span> 給料見込
+                        <span class="fw-bold" th:text="${page.expectedAmountLabel}">47,000円</span></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- No.6 注意 -->
+        <div class="alert alert-warning" role="alert" th:if="${page.unsetWageDays > 0}"
+             th:text="#{W1701(${page.unsetWageDays})}"></div>
+        <div class="alert alert-info" role="alert" th:if="${page.hasUnpublished}" th:text="#{I1702}"></div>
+        <p class="text-muted small" th:text="#{I1705}"></p>
+
+        <!-- No.7 内訳 -->
+        <p th:if="${#lists.isEmpty(page.days)}" th:text="#{I1701}"></p>
+        <div class="card" th:unless="${#lists.isEmpty(page.days)}">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle wage-table">
+                        <thead>
+                            <tr>
+                                <th>日付</th>
+                                <th>シフト</th>
+                                <th class="text-end">実働</th>
+                                <th class="text-end">残業</th>
+                                <th class="text-end">深夜</th>
+                                <th class="text-end">時給</th>
+                                <th class="text-end">金額</th>
+                                <th>状態</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="day : ${page.days}">
+                                <td th:text="${day.workDateLabel}">11/16(月)</td>
+                                <td th:text="${day.shiftLabel}">☀日勤</td>
+                                <td class="text-end" th:text="${day.workLabel}">8時間00分</td>
+                                <td class="text-end" th:text="${day.overtimeLabel}">－</td>
+                                <td class="text-end" th:text="${day.nightLabel}">－</td>
+                                <td class="text-end" th:text="${day.hourlyWageLabel}"
+                                    th:classappend="${day.hourlyWage == null} ? 'text-danger'">1,100円</td>
+                                <td class="text-end" th:text="${day.amountLabel}">8,800円</td>
+                                <td th:text="${day.finished} ? '済' : '予定'">済</td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr class="fw-bold">
+                                <td colspan="2">合計</td>
+                                <td class="text-end" th:text="${page.workLabel}">45時間30分</td>
+                                <td class="text-end" th:text="${page.overtimeLabel}">0時間00分</td>
+                                <td class="text-end" th:text="${page.nightLabel}">0時間00分</td>
+                                <td></td>
+                                <td class="text-end" th:text="${page.expectedAmountLabel}">47,000円</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
