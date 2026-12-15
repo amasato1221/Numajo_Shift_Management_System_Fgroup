@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/base}"
+      th:with="menu='staff'">
+<head>
+    <title>時給設定</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <!-- No.1 見出し・No.2 説明（20-SM-03-1 2章） -->
+    <h1 class="h4 mb-3" th:text="${page.staffName} + 'さんの時給'">山田 太郎さんの時給</h1>
+    <div class="alert alert-info" role="alert" th:text="#{I2210}"></div>
+
+    <!-- No.3 時給の表（適用開始日の新しい順。0件なら I2209） -->
+    <div class="card mb-4">
+        <div class="card-header fw-bold">時給の一覧</div>
+        <div class="card-body">
+            <p class="mb-0" th:if="${#lists.isEmpty(page.rows)}" th:text="#{I2209}"></p>
+            <div class="table-responsive" th:unless="${#lists.isEmpty(page.rows)}">
+                <table class="table align-middle staff-wage-table">
+                    <thead>
+                        <tr>
+                            <th class="text-nowrap">適用開始日</th>
+                            <th class="text-nowrap">適用終了日</th>
+                            <th class="text-nowrap text-end">時給</th>
+                            <th class="text-nowrap">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="row : ${page.rows}" th:classappend="${row.id == editId} ? 'table-success'">
+                            <td class="text-nowrap" th:text="${row.startDateLabel}">2026年4月1日</td>
+                            <td class="text-nowrap" th:text="${row.endDateLabel}">（なし）</td>
+                            <td class="text-nowrap text-end" th:text="${row.hourlyWageLabel}">1,100円</td>
+                            <td class="text-nowrap">
+                                <a class="btn btn-outline-success btn-sm"
+                                   th:href="@{/manager/staff/{id}/wages(id=${page.staffId},editId=${row.id})}">編集</a>
+                                <form method="post" class="d-inline"
+                                      th:action="@{/manager/staff/{id}/wages/{wageId}/delete(
+                                                 id=${page.staffId},wageId=${row.id})}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm"
+                                            th:data-confirm="#{C2202}">削除</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- No.4〜9 入力フォーム（editId が null なら追加、そうでなければ変更） -->
+    <div class="card mb-4">
+        <div class="card-header fw-bold" th:text="${editId == null} ? '時給を追加' : '時給を変更'">時給を追加</div>
+        <div class="card-body">
+            <form th:action="${editId == null}
+                                 ? @{/manager/staff/{id}/wages(id=${page.staffId})}
+                                 : @{/manager/staff/{id}/wages/{wageId}(id=${page.staffId},wageId=${editId})}"
+                  th:object="${staffWageForm}" method="post">
+                <div class="mb-3">
+                    <label for="startDate" class="form-label">適用開始日</label>
+                    <input type="date" id="startDate" th:field="*{startDate}" class="form-control">
+                    <div class="text-danger small" th:if="${#fields.hasErrors('startDate')}"
+                         th:errors="*{startDate}"></div>
+                </div>
+                <div class="mb-3">
+                    <label for="endDate" class="form-label">適用終了日</label>
+                    <input type="date" id="endDate" th:field="*{endDate}" class="form-control">
+                    <div class="form-text">時給が変わるときに入れます</div>
+                    <div class="text-danger small" th:if="${#fields.hasErrors('endDate')}"
+                         th:errors="*{endDate}"></div>
+                </div>
+                <div class="mb-3">
+                    <label for="hourlyWage" class="form-label">時給</label>
+                    <div class="input-group">
+                        <input type="number" id="hourlyWage" th:field="*{hourlyWage}" class="form-control"
+                               min="1" max="99999">
+                        <span class="input-group-text">円</span>
+                    </div>
+                    <div class="text-danger small" th:if="${#fields.hasErrors('hourlyWage')}"
+                         th:errors="*{hourlyWage}"></div>
+                </div>
+                <button type="submit" class="btn btn-success" th:text="${editId == null} ? '追加' : '変更'">追加</button>
+                <a class="btn btn-outline-secondary" th:if="${editId != null}"
+                   th:href="@{/manager/staff/{id}/wages(id=${page.staffId})}">やめる</a>
+            </form>
+        </div>
+    </div>
+
+    <!-- No.10 戻る（SM-03） -->
+    <a class="btn btn-outline-secondary" th:href="@{/manager/staff/{id}(id=${page.staffId})}">戻る</a>
+</div>
+</body>
+</html>
