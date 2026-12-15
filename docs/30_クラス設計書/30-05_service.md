@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 | --- | --- |
 | 文書番号 | 30-05 |
-| 版 | 第1.14版（令和8年12月1日） |
+| 版 | 第1.15版（令和8年12月15日） |
 | 対象読者 | 実装をする班員 |
 
 ## 改版履歴
@@ -25,6 +25,7 @@
 | 1.12 | 令和8年11月24日 | SA-03 の実装（PR #82）に合わせた：4.2 OperationLogService に userOptions を足し、依存から Clock を外した（既定の日付は AdminLogController が決める） | 新井 |
 | 1.13 | 令和8年12月1日 | 給料の計算の追加（10_基本設計書 6.6）：2.6 `WageService`（SB-07）と 3.10 `StaffWageService`（SM-03-1）を足し、3.9 `StoreSettingService#update` に割増率を足した | 新井 |
 | 1.14 | 令和8年12月1日 | 外部カレンダー連携（IC-01）を今後の展望にした（令和8年12月1日 新井の決定。01_仕様書 第1.3版）：1.4 `CalendarFeedService` に、今呼ぶのは SM-03 の `getOrCreate` だけと書いた（クラスは作ってあるので残す） | 新井 |
+| 1.15 | 令和8年12月15日 | SB-07 の実装（PR #99）に合わせた：2.6 `WageService` に `isViewable` と定数 `VIEWABLE_PAST_MONTHS`・`VIEWABLE_FUTURE_MONTHS` を足した（Controller の支払月の決め方と、前・次のリンクで同じ判定を使うため） | 新井 |
 
 ## 0. service の決まり
 
@@ -172,12 +173,14 @@
 | `YearMonth defaultPayMonth()` | － | 20-SB-07 3.1-1-1（今日が15日以前なら今月、16日以降なら来月） |
 | `WagePageView getPage(Long userId, YearMonth payMonth)` | 読取 | 20-SB-07 3.1-2、3.3〜3.5 |
 | `void saveGoal(Long userId, Integer monthlyGoal)` | 更新 | 20-SB-07 3.2-2（null なら目標を消す。ユーザーがない → `ResourceNotFoundException`） |
+| `static boolean isViewable(YearMonth payMonth, YearMonth defaultPayMonth)` | － | 20-SB-07 3.1-1-3・3.1-2-9（見られる範囲：既定の支払月の12か月前〜1か月後。第1.15版で追加。`StaffWageController` も使うので public） |
 | `static int breakMinutes(Byte slotId, LocalTime start, LocalTime end)` | － | 20-SB-07 3.3-1-2（休憩の分） |
 | `static int nightMinutes(LocalTime start, LocalTime end)` | － | 20-SB-07 3.3-1-4（22:00〜翌5:00 と重なる分） |
 | `static long dayNumerator(int hourlyWage, int workMinutes, int overtimeMinutes, int nightWorkMinutes, int overtimePercent, int nightPercent)` | － | 20-SB-07 3.3-4（1日の金額の6000倍） |
 
 - 金額は `long` の整数で計算し、`double` を使わない。6000 で割るのは期間の合計（と表示用の1日の金額）だけ（`Math.floorDiv`）。
 - static メソッドは単体テストで4つの網羅を満たす（20-SB-07 7章 No.1〜4）。
+- 見られる範囲の月数は public の定数 `VIEWABLE_PAST_MONTHS`（12）・`VIEWABLE_FUTURE_MONTHS`（1）に置く（第1.15版）。
 
 ## 3. 店長（SM）
 
