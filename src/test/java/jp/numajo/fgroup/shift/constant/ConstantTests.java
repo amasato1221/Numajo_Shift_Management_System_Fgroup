@@ -141,7 +141,7 @@ class ConstantTests {
     }
 
     @Test
-    void OperationAction_24種類の日本語名が20_SA_03の2_3どおり() {
+    void OperationAction_25種類の日本語名が20_SA_03の2_3どおり() {
         List<String> actual = Arrays.stream(OperationAction.values()).map(OperationAction::getLabel).toList();
 
         assertThat(actual).containsExactly(
@@ -150,7 +150,7 @@ class ConstantTests {
                 "店長アカウントの作成", "店長アカウントの停止", "店長アカウントの再開", "店長のパスワード初期化",
                 "職能の追加", "職能の変更", "職能の削除", "枠の必要職能の変更",
                 "必要人数の変更", "希望の代理修正", "割当の追加", "割当の削除",
-                "シフトの公開", "欠勤登録", "店舗設定の変更", "バックアップ作成");
+                "シフトの公開", "欠勤登録", "店舗設定の変更", "バックアップ作成", "スタッフの時給の変更");
     }
 
     @Test

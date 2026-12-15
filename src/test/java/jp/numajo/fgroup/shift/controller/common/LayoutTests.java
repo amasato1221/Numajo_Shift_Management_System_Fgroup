@@ -198,12 +198,12 @@ class LayoutTests {
     // ---------------------------------------------------------------- メニュー
 
     @Test
-    void No1_バイトでほかの人のシフトを表示するなら8項目() throws Exception {
+    void No1_バイトでほかの人のシフトを表示するなら9項目() throws Exception {
         String html = page("/test/layout", "ltstaff");
 
         assertThat(all(html, "class=\"role-label[^\"]*\">([^<]*)<")).containsExactly("バイト");
         assertThat(html).contains("role-label role-staff");
-        assertThat(menuTexts(html)).containsExactly("🏠 ホーム", "📅 シフトカレンダー", "✏ 希望を出す",
+        assertThat(menuTexts(html)).containsExactly("🏠 ホーム", "📅 シフトカレンダー", "✏ 希望を出す", "💴 給料",
                 "👥 みんなのシフト", "💬 チャット", "🔔 お知らせ", "⚙ 設定", "👤 アカウント設定");
     }
 
@@ -213,7 +213,7 @@ class LayoutTests {
 
         String html = page("/test/layout", "ltstaff");
 
-        assertThat(menuTexts(html)).hasSize(7).doesNotContain("👥 みんなのシフト");
+        assertThat(menuTexts(html)).hasSize(8).doesNotContain("👥 みんなのシフト");
     }
 
     @Test

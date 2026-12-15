@@ -78,6 +78,10 @@ public class User {
     @Column(name = "locked_until")
     private LocalDateTime lockedUntil;
 
+    /** 月間目標（円。null＝なし。SB-07） */
+    @Column(name = "monthly_goal")
+    private Integer monthlyGoal;
+
     /** 持っている職能 */
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "user_skills",
