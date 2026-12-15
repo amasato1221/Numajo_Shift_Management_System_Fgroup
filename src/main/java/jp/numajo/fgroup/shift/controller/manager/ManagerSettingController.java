@@ -35,6 +35,8 @@ public class ManagerSettingController {
         StoreSettingForm form = new StoreSettingForm();
         form.setStoreName(setting.getStoreName());
         form.setShowOthersShifts(setting.isShowOthersShifts());
+        form.setOvertimePremiumPercent(setting.getOvertimePremiumPercent());
+        form.setNightPremiumPercent(setting.getNightPremiumPercent());
         model.addAttribute("storeSettingForm", form);
         addSetting(model, setting);
         return "manager/settings";
@@ -50,7 +52,8 @@ public class ManagerSettingController {
             addSetting(model, storeSettingService.get());
             return "manager/settings";
         }
-        storeSettingService.update(form.getStoreName(), form.isShowOthersShifts(), loginUser.getUserId());
+        storeSettingService.update(form.getStoreName(), form.isShowOthersShifts(), form.getOvertimePremiumPercent(),
+                form.getNightPremiumPercent(), loginUser.getUserId());
         redirectAttributes.addFlashAttribute("successMessage", "I2901");
         return "redirect:/manager/settings";
     }

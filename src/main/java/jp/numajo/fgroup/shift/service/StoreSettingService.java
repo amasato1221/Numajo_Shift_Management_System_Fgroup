@@ -39,18 +39,27 @@ public class StoreSettingService {
      * 店舗設定を保存する（20-SM-09 2.2）。値が今と同じなら何もしない（操作ログも残さない）。
      *
      * @param storeName        店舗名
-     * @param showOthersShifts ほかの人のシフトを表示するか
-     * @param operatorId       操作した店長のユーザーID
+     * @param showOthersShifts       ほかの人のシフトを表示するか
+     * @param overtimePremiumPercent 残業の割増率（%）
+     * @param nightPremiumPercent    深夜の割増率（%）
+     * @param operatorId             操作した店長のユーザーID
      */
     @Transactional
-    public void update(String storeName, boolean showOthersShifts, Long operatorId) {
+    public void update(String storeName, boolean showOthersShifts, int overtimePremiumPercent,
+            int nightPremiumPercent, Long operatorId) {
         StoreSetting setting = get();
-        if (Objects.equals(setting.getStoreName(), storeName) && setting.isShowOthersShifts() == showOthersShifts) {
+        // 4つの値がすべて今と同じときだけ「変更なし」（割増率だけを変えても保存する。20-SM-09 6章 No.10）
+        if (Objects.equals(setting.getStoreName(), storeName) && setting.isShowOthersShifts() == showOthersShifts
+                && setting.getOvertimePremiumPercent() == overtimePremiumPercent
+                && setting.getNightPremiumPercent() == nightPremiumPercent) {
             return;
         }
         setting.setStoreName(storeName);
         setting.setShowOthersShifts(showOthersShifts);
+        setting.setOvertimePremiumPercent(overtimePremiumPercent);
+        setting.setNightPremiumPercent(nightPremiumPercent);
         operationLogService.record(operatorId, OperationAction.STORE_SETTING_UPDATE, "store_settings:" + SETTING_ID,
-                "storeName=" + storeName + ", showOthersShifts=" + showOthersShifts);
+                "storeName=" + storeName + ", showOthersShifts=" + showOthersShifts + ", overtimePremiumPercent="
+                        + overtimePremiumPercent + ", nightPremiumPercent=" + nightPremiumPercent);
     }
 }

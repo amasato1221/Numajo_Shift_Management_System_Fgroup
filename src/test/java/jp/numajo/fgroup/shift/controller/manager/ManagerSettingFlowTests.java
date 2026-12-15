@@ -61,8 +61,8 @@ class ManagerSettingFlowTests {
         savedShow = jdbcTemplate.queryForObject("SELECT show_others_shifts FROM store_settings WHERE id = 1",
                 Boolean.class);
         cleanUp();
-        jdbcTemplate.update("UPDATE store_settings SET store_name = ?, show_others_shifts = TRUE WHERE id = 1",
-                ORIGINAL);
+        jdbcTemplate.update("UPDATE store_settings SET store_name = ?, show_others_shifts = TRUE, "
+                + "overtime_premium_percent = 25, night_premium_percent = 25 WHERE id = 1", ORIGINAL);
         save("fs9manager", Role.MANAGER);
         save("fs9staff", Role.STAFF);
     }
@@ -70,8 +70,8 @@ class ManagerSettingFlowTests {
     @AfterEach
     void tearDown() {
         cleanUp();
-        jdbcTemplate.update("UPDATE store_settings SET store_name = ?, show_others_shifts = ? WHERE id = 1",
-                savedName, savedShow);
+        jdbcTemplate.update("UPDATE store_settings SET store_name = ?, show_others_shifts = ?, "
+                + "overtime_premium_percent = 25, night_premium_percent = 25 WHERE id = 1", savedName, savedShow);
     }
 
     private void cleanUp() {
@@ -116,6 +116,10 @@ class ManagerSettingFlowTests {
                 .contains("name=\"_showOthersShifts\"")
                 .containsPattern("id=\"showOthersShifts\"[^>]*checked")
                 .contains("OFF にすると、バイトは自分のシフトだけ見られます。")
+                .contains("給料の計算")
+                .containsPattern("id=\"overtimePremiumPercent\"[^>]*value=\"25\"")
+                .containsPattern("id=\"nightPremiumPercent\"[^>]*value=\"25\"")
+                .contains("1日の実働が8時間を超えた分（法律の最低は25%）")
                 .containsPattern("最終更新 \\d{4}/\\d{2}/\\d{2} \\d{2}:\\d{2}");
     }
 
@@ -134,7 +138,8 @@ class ManagerSettingFlowTests {
         LoginUser manager = login("fs9manager");
 
         mvc.perform(post("/manager/settings").with(csrf()).with(user(manager))
-                .param("storeName", "新しい店").param("_showOthersShifts", "on"))
+                .param("storeName", "新しい店").param("_showOthersShifts", "on").param("overtimePremiumPercent", "25")
+                .param("nightPremiumPercent", "25"))
                 .andExpect(redirectedUrl("/manager/settings"))
                 .andExpect(flash().attribute("successMessage", "I2901"));
 
@@ -146,7 +151,8 @@ class ManagerSettingFlowTests {
         String detail = jdbcTemplate.queryForObject("SELECT CONCAT(target, '|', detail) FROM operation_logs "
                 + "WHERE action = 'STORE_SETTING_UPDATE' "
                 + "AND user_id = (SELECT id FROM users WHERE login_id = 'fs9manager')", String.class);
-        assertThat(detail).isEqualTo("store_settings:1|storeName=新しい店, showOthersShifts=false");
+        assertThat(detail).isEqualTo("store_settings:1|storeName=新しい店, showOthersShifts=false, "
+                + "overtimePremiumPercent=25, nightPremiumPercent=25");
         String html = body(manager);
         assertThat(html).contains("新しい店").doesNotContain(ORIGINAL)
                 .doesNotContainPattern("id=\"showOthersShifts\"[^>]*checked");
@@ -157,7 +163,8 @@ class ManagerSettingFlowTests {
     @Test
     void 何も変えずに保存する_操作ログは増えずI2901は出る() throws Exception {
         mvc.perform(post("/manager/settings").with(csrf()).with(user(login("fs9manager")))
-                .param("storeName", ORIGINAL).param("showOthersShifts", "true").param("_showOthersShifts", "on"))
+                .param("storeName", ORIGINAL).param("showOthersShifts", "true").param("_showOthersShifts", "on")
+                .param("overtimePremiumPercent", "25").param("nightPremiumPercent", "25"))
                 .andExpect(redirectedUrl("/manager/settings"))
                 .andExpect(flash().attribute("successMessage", "I2901"));
 
@@ -190,10 +197,57 @@ class ManagerSettingFlowTests {
         mvc.perform(get("/manager/settings").with(user(manager)).session(session)).andExpect(status().isOk());
 
         mvc.perform(post("/manager/settings").with(user(manager)).session(session)
-                .param("storeName", "新しい店").param("_showOthersShifts", "on"))
+                .param("storeName", "新しい店").param("_showOthersShifts", "on").param("overtimePremiumPercent", "25")
+                .param("nightPremiumPercent", "25"))
                 .andExpect(redirectedUrl("/manager/home"));
 
         assertThat(jdbcTemplate.queryForObject("SELECT store_name FROM store_settings WHERE id = 1", String.class))
                 .isEqualTo(ORIGINAL);
+    }
+
+    // ---------------------------------------------------------------- No.7〜10 割増率（第1.2版）
+
+    @Test
+    void No7_割増率を空にして保存する_E2903とE2905が画面に出てDBは変わらない() throws Exception {
+        String html = mvc.perform(post("/manager/settings").with(csrf()).with(user(login("fs9manager")))
+                .param("storeName", ORIGINAL).param("_showOthersShifts", "on")
+                .param("overtimePremiumPercent", "").param("nightPremiumPercent", ""))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("残業の割増率を入力してください。").contains("深夜の割増率を入力してください。");
+        assertThat(logCount()).isZero();
+    }
+
+    @Test
+    void No8_割増率を101にして保存する_E2904とE2906が画面に出る() throws Exception {
+        String html = mvc.perform(post("/manager/settings").with(csrf()).with(user(login("fs9manager")))
+                .param("storeName", ORIGINAL).param("_showOthersShifts", "on")
+                .param("overtimePremiumPercent", "101").param("nightPremiumPercent", "24"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("残業の割増率は25〜100の数字で入力してください。")
+                .contains("深夜の割増率は25〜100の数字で入力してください。");
+        assertThat(logCount()).isZero();
+    }
+
+    @Test
+    void No9_No10_割増率だけを変える_DBと操作ログに残る() throws Exception {
+        mvc.perform(post("/manager/settings").with(csrf()).with(user(login("fs9manager")))
+                .param("storeName", ORIGINAL).param("showOthersShifts", "true").param("_showOthersShifts", "on")
+                .param("overtimePremiumPercent", "30").param("nightPremiumPercent", "100"))
+                .andExpect(redirectedUrl("/manager/settings"))
+                .andExpect(flash().attribute("successMessage", "I2901"));
+
+        assertThat(jdbcTemplate.queryForObject("SELECT overtime_premium_percent FROM store_settings WHERE id = 1",
+                Integer.class)).isEqualTo(30);
+        assertThat(jdbcTemplate.queryForObject("SELECT night_premium_percent FROM store_settings WHERE id = 1",
+                Integer.class)).isEqualTo(100);
+        assertThat(logCount()).isEqualTo(1);
+        String detail = jdbcTemplate.queryForObject("SELECT detail FROM operation_logs "
+                + "WHERE action = 'STORE_SETTING_UPDATE' "
+                + "AND user_id = (SELECT id FROM users WHERE login_id = 'fs9manager')", String.class);
+        assertThat(detail).contains("overtimePremiumPercent=30").contains("nightPremiumPercent=100");
     }
 }

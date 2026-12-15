@@ -2,6 +2,7 @@ package jp.numajo.fgroup.shift.controller.manager;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -29,6 +30,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.BindingResult;
 
@@ -62,6 +64,14 @@ import jp.numajo.fgroup.shift.service.StoreSettingService;
  * （真, 偽）                        | E2901                   | 店舗名が空・空白だけ・送られない_E2901
  * （真, 真）                        | 起きない（空白を取ると0文字になり51文字以上にならない） | 空白だけ51文字_E2901だけになる
  *
+ * 割増率（残業・深夜それぞれ。第1.2版）の条件     | テスト
+ * （条件）@NotNull に違反（空）                  | No7_割増率が空_E2903とE2905
+ * （条件）@Min(25) に違反（24）                  | No8_割増率が24と101（24）
+ * （条件）@Max(100) に違反（101）                | No8_割増率が24と101（101）
+ * すべて違反しない（25・100・30）                | No8_割増率が25と100と30_その値で保存する
+ * 数字でない（型の変換エラー）                    | 割増率が数字でない_型の変換エラー
+ * （空のときは値がないので Min・Max は同時に違反しない。24 と 101 は Min と Max の片方だけが違反する）
+ *
  * 判定                            | 条件                                         | テスト
  * setting.getUpdatedAt() == null  | 真：updatedAtLabel は null、偽：日時の文字     | 最終更新_日時あり・null（表示・再表示）
  * </pre>
@@ -82,6 +92,8 @@ class ManagerSettingControllerTests {
         setting.setId((byte) 1);
         setting.setStoreName("テスト店");
         setting.setShowOthersShifts(true);
+        setting.setOvertimePremiumPercent(25);
+        setting.setNightPremiumPercent(25);
         setting.setUpdatedAt(LocalDateTime.of(2026, 1, 5, 9, 3));
         when(storeSettingService.get()).thenReturn(setting);
         mvc = MockMvcBuilders.standaloneSetup(new ManagerSettingController(storeSettingService))
@@ -106,16 +118,25 @@ class ManagerSettingControllerTests {
     // ---------------------------------------------------------------- 部品
 
     private static List<String> codes(MvcResult result) {
+        return codes(result, "storeName");
+    }
+
+    private static List<String> codes(MvcResult result, String field) {
         BindingResult binding = (BindingResult) result.getModelAndView().getModel()
                 .get(BindingResult.MODEL_KEY_PREFIX + FORM);
-        return binding.getFieldErrors("storeName").stream().map(e -> e.getCode()).toList();
+        return binding.getFieldErrors(field).stream().map(e -> e.getCode()).toList();
+    }
+
+    /** 保存の POST。割増率は既定値の 25・25 を入れておく（割増率のテストでは param で上書きする）。 */
+    private static MockHttpServletRequestBuilder save() {
+        return post("/manager/settings").param("overtimePremiumPercent", "25").param("nightPremiumPercent", "25");
     }
 
     private void assertNotSaved(MvcResult result) {
         assertThat(result.getModelAndView().getViewName()).isEqualTo("manager/settings");
         assertThat(result.getModelAndView().getModel().get("setting")).isSameAs(setting);
         assertThat(result.getModelAndView().getModel().get("updatedAtLabel")).isEqualTo("2026/01/05 09:03");
-        verify(storeSettingService, never()).update(anyString(), anyBoolean(), anyLong());
+        verify(storeSettingService, never()).update(anyString(), anyBoolean(), anyInt(), anyInt(), anyLong());
     }
 
     // ---------------------------------------------------------------- 2.1 初期表示
@@ -133,6 +154,8 @@ class ManagerSettingControllerTests {
 
         StoreSettingForm form = (StoreSettingForm) result.getModelAndView().getModel().get(FORM);
         assertThat(form.getStoreName()).isEqualTo("テスト店");
+        assertThat(form.getOvertimePremiumPercent()).isEqualTo(25);
+        assertThat(form.getNightPremiumPercent()).isEqualTo(25);
         assertThat(form.isShowOthersShifts()).isEqualTo(show);
     }
 
@@ -155,7 +178,7 @@ class ManagerSettingControllerTests {
     void 最終更新_null_入力エラーの再表示でもupdatedAtLabelはnull() throws Exception {
         setting.setUpdatedAt(null);
 
-        MvcResult result = mvc.perform(post("/manager/settings").param("storeName", "")).andReturn();
+        MvcResult result = mvc.perform(save().param("storeName", "")).andReturn();
 
         assertThat(result.getModelAndView().getViewName()).isEqualTo("manager/settings");
         assertThat(result.getModelAndView().getModel()).containsEntry("updatedAtLabel", null);
@@ -166,7 +189,7 @@ class ManagerSettingControllerTests {
     @ParameterizedTest(name = "No.1 店舗名「{0}」は E2901")
     @CsvSource(value = { "''", "'   '", "'　'" }, quoteCharacter = '\'')
     void 店舗名が空や空白だけ_E2901で再表示し保存しない(String name) throws Exception {
-        MvcResult result = mvc.perform(post("/manager/settings").param("storeName", name)
+        MvcResult result = mvc.perform(save().param("storeName", name)
                 .param("showOthersShifts", "true"))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -177,7 +200,7 @@ class ManagerSettingControllerTests {
 
     @Test
     void 店舗名が送られない_E2901で再表示し保存しない() throws Exception {
-        MvcResult result = mvc.perform(post("/manager/settings").param("_showOthersShifts", "on"))
+        MvcResult result = mvc.perform(save().param("_showOthersShifts", "on"))
                 .andReturn();
 
         assertThat(codes(result)).containsExactly("NotBlank");
@@ -186,7 +209,7 @@ class ManagerSettingControllerTests {
 
     @Test
     void 空白だけ51文字_空白を取るとE2901だけになる() throws Exception {
-        MvcResult result = mvc.perform(post("/manager/settings").param("storeName", " ".repeat(51)))
+        MvcResult result = mvc.perform(save().param("storeName", " ".repeat(51)))
                 .andReturn();
 
         assertThat(codes(result)).containsExactly("NotBlank");
@@ -200,17 +223,17 @@ class ManagerSettingControllerTests {
     void 店舗名が50文字と1文字_保存してI2901で店舗設定へ戻る(int length) throws Exception {
         String name = "あ".repeat(length);
 
-        mvc.perform(post("/manager/settings").param("storeName", name).param("showOthersShifts", "true")
+        mvc.perform(save().param("storeName", name).param("showOthersShifts", "true")
                 .param("_showOthersShifts", "on"))
                 .andExpect(redirectedUrl("/manager/settings"))
                 .andExpect(flash().attribute("successMessage", "I2901"));
 
-        verify(storeSettingService).update(name, true, 5L);
+        verify(storeSettingService).update(name, true, 25, 25, 5L);
     }
 
     @Test
     void 店舗名が51文字_E2902で再表示し保存しない() throws Exception {
-        MvcResult result = mvc.perform(post("/manager/settings").param("storeName", "あ".repeat(51)))
+        MvcResult result = mvc.perform(save().param("storeName", "あ".repeat(51)))
                 .andReturn();
 
         assertThat(codes(result)).containsExactly("Size");
@@ -221,29 +244,76 @@ class ManagerSettingControllerTests {
 
     @Test
     void スイッチを外して保存する_hiddenだけ送られてfalseで保存する() throws Exception {
-        mvc.perform(post("/manager/settings").param("storeName", "新しい店").param("_showOthersShifts", "on"))
+        mvc.perform(save().param("storeName", "新しい店").param("_showOthersShifts", "on"))
                 .andExpect(redirectedUrl("/manager/settings"));
 
-        verify(storeSettingService).update("新しい店", false, 5L);
+        verify(storeSettingService).update("新しい店", false, 25, 25, 5L);
     }
 
     @Test
     void 店舗名の前後に半角空白がある_空白を取って保存する() throws Exception {
-        mvc.perform(post("/manager/settings").param("storeName", "  新しい店  ").param("showOthersShifts", "true"))
+        mvc.perform(save().param("storeName", "  新しい店  ").param("showOthersShifts", "true"))
                 .andExpect(redirectedUrl("/manager/settings"));
 
-        verify(storeSettingService).update("新しい店", true, 5L);
+        verify(storeSettingService).update("新しい店", true, 25, 25, 5L);
     }
 
     // ---------------------------------------------------------------- No.6 何も変えずに保存
 
     @Test
     void 何も変えずに保存する_I2901は出る() throws Exception {
-        mvc.perform(post("/manager/settings").param("storeName", "テスト店").param("showOthersShifts", "true"))
+        mvc.perform(save().param("storeName", "テスト店").param("showOthersShifts", "true"))
                 .andExpect(redirectedUrl("/manager/settings"))
                 .andExpect(flash().attribute("successMessage", "I2901"));
 
         // 同じ値のときに操作ログを残さないことは StoreSettingServiceTests と ManagerSettingFlowTests で確かめる
-        verify(storeSettingService).update("テスト店", true, 5L);
+        verify(storeSettingService).update("テスト店", true, 25, 25, 5L);
+    }
+
+    // ---------------------------------------------------------------- No.7・8 割増率（第1.2版）
+
+    @Test
+    void No7_割増率が空_E2903とE2905で再表示し保存しない() throws Exception {
+        MvcResult result = mvc.perform(post("/manager/settings").param("storeName", "テスト店")
+                .param("overtimePremiumPercent", "").param("nightPremiumPercent", ""))
+                .andReturn();
+
+        assertThat(codes(result, "overtimePremiumPercent")).containsExactly("NotNull");
+        assertThat(codes(result, "nightPremiumPercent")).containsExactly("NotNull");
+        assertNotSaved(result);
+    }
+
+    @ParameterizedTest(name = "No.8 割増率 {0} は {1}")
+    @CsvSource({ "24, Min", "101, Max" })
+    void No8_割増率が24と101_E2904とE2906で再表示し保存しない(String value, String code) throws Exception {
+        MvcResult result = mvc.perform(post("/manager/settings").param("storeName", "テスト店")
+                .param("overtimePremiumPercent", value).param("nightPremiumPercent", value))
+                .andReturn();
+
+        assertThat(codes(result, "overtimePremiumPercent")).containsExactly(code);
+        assertThat(codes(result, "nightPremiumPercent")).containsExactly(code);
+        assertNotSaved(result);
+    }
+
+    @ParameterizedTest(name = "No.8・9 残業 {0}・深夜 {1} は保存できる")
+    @CsvSource({ "25, 100", "100, 25", "30, 25" })
+    void No8_割増率が25と100と30_その値で保存する(int overtime, int night) throws Exception {
+        mvc.perform(post("/manager/settings").param("storeName", "テスト店").param("showOthersShifts", "true")
+                .param("overtimePremiumPercent", String.valueOf(overtime))
+                .param("nightPremiumPercent", String.valueOf(night)))
+                .andExpect(redirectedUrl("/manager/settings"))
+                .andExpect(flash().attribute("successMessage", "I2901"));
+
+        verify(storeSettingService).update("テスト店", true, overtime, night, 5L);
+    }
+
+    @Test
+    void 割増率が数字でない_型の変換エラーで再表示し保存しない() throws Exception {
+        MvcResult result = mvc.perform(post("/manager/settings").param("storeName", "テスト店")
+                .param("overtimePremiumPercent", "abc").param("nightPremiumPercent", "25"))
+                .andReturn();
+
+        assertThat(codes(result, "overtimePremiumPercent")).containsExactly("typeMismatch");
+        assertNotSaved(result);
     }
 }
