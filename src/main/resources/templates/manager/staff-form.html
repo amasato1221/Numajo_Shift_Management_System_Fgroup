@@ -80,6 +80,9 @@
         <div class="d-flex gap-2">
             <button type="submit" class="btn btn-primary">保存</button>
             <a class="btn btn-outline-secondary" th:href="@{/manager/staff}">戻る</a>
+            <!-- 時給設定（編集のときだけ。20-SM-03 No.12） -->
+            <a class="btn btn-outline-success" th:unless="${isNew}"
+               th:href="@{/manager/staff/{id}/wages(id=${staff.id})}">時給設定</a>
         </div>
     </form>
 
